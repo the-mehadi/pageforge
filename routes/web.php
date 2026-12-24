@@ -7,6 +7,7 @@ use Pageforge\PageBuilder\Http\Controllers\Admin\PageController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\RevisionController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\TemplateController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\WidgetController;
+use Pageforge\PageBuilder\Http\Controllers\PublicFormController;
 use Pageforge\PageBuilder\Http\Controllers\PublicPageController;
 
 Route::domain(config('pagebuilder.editor.domain'))
@@ -38,6 +39,8 @@ Route::domain(config('pagebuilder.editor.domain'))
                 Route::get('design', [DesignController::class, 'show'])->name('design.show');
                 Route::put('design', [DesignController::class, 'update'])->name('design.update');
                 Route::apiResource('templates', TemplateController::class)->except(['show']);
+                Route::get('starter-templates', [TemplateController::class, 'starters'])
+                    ->name('starter-templates.index');
 
                 Route::get('widgets', [WidgetController::class, 'index'])->name('widgets.index');
                 Route::post('widgets/{type}/preview', [WidgetController::class, 'preview'])->name('widgets.preview');
@@ -52,5 +55,7 @@ if (config('pagebuilder.public.enabled')) {
         ->name('pagebuilder.public.')
         ->group(function () {
             Route::get('/{slug}', [PublicPageController::class, 'show'])->name('show');
+            Route::post('/forms/{slug}/{blockId}', [PublicFormController::class, 'submit'])
+                ->name('forms.submit');
         });
 }

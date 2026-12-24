@@ -259,3 +259,42 @@ body {
 .pf-custom-widget-preview {
     min-height: 24px;
 }
+
+.pf-media-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pf-media-field__thumb {
+    display: block;
+    max-width: 100%;
+    max-height: 120px;
+    object-fit: contain;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    background: #fafafa;
+}
+
+.pf-media-field__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pf-media-field__row .pf-input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    font-size: 12px;
+}
+
+.pb-custom-widget-placeholder,
+.pb-custom-widget-error {
+    padding: 12px;
+    border: 1px dashed #9a9a9a;
+    border-radius: 4px;
+    color: #6b6b6b;
+    background: #f5f5f5;
+    font-size: 13px;
+}

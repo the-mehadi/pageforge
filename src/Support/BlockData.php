@@ -200,6 +200,34 @@ class BlockData
         return $result;
     }
 
+    public static function sliderItems(mixed $items): array
+    {
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $src = self::mediaUrl($item['image'] ?? null);
+
+            if ($src === null) {
+                continue;
+            }
+
+            $result[] = [
+                'image' => $src,
+                'caption' => mb_substr(trim((string) ($item['caption'] ?? '')), 0, 255),
+            ];
+        }
+
+        return $result;
+    }
+
     public static function icons(): array
     {
         return [

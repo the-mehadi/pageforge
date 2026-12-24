@@ -1,11 +1,13 @@
 import type { Data } from '@puckeditor/core';
 import { Puck } from '@puckeditor/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createApi, type DesignRecord, type EditorApi, type PageRecord, type WidgetDefinition } from './api';
+import { createApi, type DesignRecord, type EditorApi, type MediaRecord, type PageRecord, type WidgetDefinition } from './api';
 import { DesignPanel } from './components/DesignPanel';
 import { MediaPanel } from './components/MediaPanel';
+import { MediaPickerContext, type MediaPickerApi, type PickedMedia } from './components/MediaPickerContext';
 import { Modal } from './components/Modal';
 import { RevisionsPanel } from './components/RevisionsPanel';
+import { SeoPanel } from './components/SeoPanel';
 import { TemplatesPanel } from './components/TemplatesPanel';
 import { createPuckConfig } from './puck/config';
 import { buildPageCss } from './puck/style';
@@ -16,7 +18,7 @@ type EditorProps = {
     csrfToken: string;
 };
 
-type ActiveModal = 'media' | 'design' | 'templates' | 'revisions' | null;
+type ActiveModal = 'media' | 'design' | 'templates' | 'revisions' | 'seo' | null;
 
 const emptyData = (): Data => ({ root: { props: {} }, content: [] });
 
@@ -45,6 +47,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     const [pages, setPages] = useState<PageRecord[]>([]);
     const [currentId, setCurrentId] = useState<number | null>(null);
     const [title, setTitle] = useState('');
+    const [meta, setMeta] = useState<Record<string, unknown>>({});
     const [data, setData] = useState<Data | null>(null);
     const [latestData, setLatestData] = useState<Data | null>(null);
     const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -57,6 +60,8 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     const [dirty, setDirty] = useState(false);
     const [autoSavePaused, setAutoSavePaused] = useState(false);
     const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const pickerResolver = useRef<((value: PickedMedia) => void) | null>(null);
     const [publishOpen, setPublishOpen] = useState(false);
     const [scheduleAt, setScheduleAt] = useState('');
     const [customWidgets, setCustomWidgets] = useState<WidgetDefinition[]>([]);
@@ -91,6 +96,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         lastSavedJson.current = JSON.stringify(next);
         setCurrentId(page.id);
         setTitle(page.title);
+        setMeta(page.meta ?? {});
         setData(next);
         setLatestData(next);
         setUpdatedAt(page.updated_at);
@@ -108,6 +114,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         lastSavedJson.current = JSON.stringify(next);
         setCurrentId(null);
         setTitle('');
+        setMeta({});
         setData(next);
         setLatestData(next);
         setUpdatedAt(null);
@@ -183,6 +190,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
             const payload = {
                 title: saveTitle,
                 data: puckData,
+                meta,
                 ...(currentId !== null && updatedAt ? { expected_updated_at: updatedAt } : {}),
             };
             const saved = currentId === null
@@ -191,6 +199,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
 
             upsertPage(saved);
             lastSavedJson.current = JSON.stringify(puckData);
+            setMeta(saved.meta ?? meta);
             setUpdatedAt(saved.updated_at);
             setDirty(false);
             setAutoSavePaused(false);
@@ -307,7 +316,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         }, 2500);
 
         return () => window.clearTimeout(timer);
-    }, [dirty, saving, currentId, autoSavePaused, latestData, title, actionBusy]);
+    }, [dirty, saving, currentId, autoSavePaused, latestData, title, actionBusy, meta]);
 
     const previewWidget = useCallback(
         (type: string, props: Record<string, unknown>) => api.widgetPreview(type, props),
@@ -320,6 +329,30 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     );
 
     const pageCss = useMemo(() => buildPageCss(latestData ?? data, design), [latestData, data, design]);
+
+    const pickMedia = useCallback(
+        () =>
+            new Promise<PickedMedia>((resolve) => {
+                pickerResolver.current = resolve;
+                setPickerOpen(true);
+            }),
+        [],
+    );
+    const pickerApi = useMemo<MediaPickerApi>(() => ({ pick: pickMedia }), [pickMedia]);
+
+    const closePicker = () => {
+        const resolver = pickerResolver.current;
+        pickerResolver.current = null;
+        setPickerOpen(false);
+        resolver?.(null);
+    };
+
+    const selectMedia = (media: MediaRecord) => {
+        const resolver = pickerResolver.current;
+        pickerResolver.current = null;
+        setPickerOpen(false);
+        resolver?.({ url: media.url, alt: media.alt });
+    };
 
     const onSelect = (value: string) => {
         if (value === '') {
@@ -358,8 +391,9 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     const busy = saving || actionBusy;
 
     return (
-        <div className="pf-editor">
-            <style>{pageCss}</style>
+        <MediaPickerContext.Provider value={pickerApi}>
+            <div className="pf-editor">
+                <style>{pageCss}</style>
 
             <div className="pf-toolbar">
                 <span className="pf-toolbar__brand">PageForge</span>
@@ -452,6 +486,9 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
                     <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('templates')} disabled={busy}>
                         Templates
                     </button>
+                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('seo')} disabled={busy}>
+                        SEO
+                    </button>
                 </div>
 
                 {saving && <span className="pf-status">Saving...</span>}
@@ -540,6 +577,29 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
                     }}
                 />
             )}
-        </div>
+
+            {activeModal === 'seo' && (
+                <SeoPanel
+                    meta={meta}
+                    onClose={() => setActiveModal(null)}
+                    onSave={(next) => {
+                        setMeta(next);
+                        setDirty(true);
+                        setActiveModal(null);
+                        setNotice('SEO settings updated — save to apply');
+                    }}
+                />
+            )}
+
+            {pickerOpen && (
+                <MediaPanel
+                    api={api}
+                    title="Choose media"
+                    onSelect={selectMedia}
+                    onClose={closePicker}
+                />
+            )}
+            </div>
+        </MediaPickerContext.Provider>
     );
 }

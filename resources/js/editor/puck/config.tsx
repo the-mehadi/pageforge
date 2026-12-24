@@ -1,6 +1,8 @@
 import type { ComponentConfig, Config, Field, Slot } from '@puckeditor/core';
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { CustomWidgetPreview } from '../CustomWidgetPreview';
+import { MediaUrlField } from '../components/MediaUrlField';
+import { sanitizeHtml } from '../sanitizeHtml';
 import { Block } from './Block';
 import {
     advancedField,
@@ -43,11 +45,11 @@ const ICON_PATHS: Record<string, ReactNode> = {
     ),
 };
 
-const alignClass = (alignment: string) =>
-    `pb-align-${['left', 'center', 'right'].includes(alignment) ? alignment : 'left'}`;
+const alignClass = (alignment: unknown) =>
+    `pb-align-${typeof alignment === 'string' && ['left', 'center', 'right'].includes(alignment) ? alignment : 'left'}`;
 
-const safeLink = (value: string): string => {
-    const link = (value ?? '').trim();
+const safeLink = (value: unknown): string => {
+    const link = typeof value === 'string' ? value.trim() : '';
 
     if (link === '' || link.startsWith('/') || link.startsWith('#')) {
         return link || '#';
@@ -56,8 +58,8 @@ const safeLink = (value: string): string => {
     return /^(https?:|mailto:|tel:)/i.test(link) ? link : '#';
 };
 
-const safeMediaUrl = (value: string): string | null => {
-    const url = (value ?? '').trim();
+const safeMediaUrl = (value: unknown): string | null => {
+    const url = typeof value === 'string' ? value.trim() : '';
 
     if (url === '') {
         return null;
@@ -70,8 +72,8 @@ const safeMediaUrl = (value: string): string | null => {
     return /^https?:\/\//i.test(url) ? url : null;
 };
 
-const embedVideoUrl = (value: string): string | null => {
-    const raw = (value ?? '').trim();
+const embedVideoUrl = (value: unknown): string | null => {
+    const raw = typeof value === 'string' ? value.trim() : '';
 
     if (raw === '') {
         return null;
@@ -163,6 +165,19 @@ const baseFields = (): Record<string, Field> => ({
     style: styleField,
     advanced: advancedField,
 });
+
+const mediaUrlField = (label: string): Field =>
+    ({
+        type: 'custom',
+        label,
+        render: ({ value, onChange }: { value?: unknown; onChange: (next: string) => void }) => (
+            <MediaUrlField
+                value={typeof value === 'string' ? value : ''}
+                onChange={(next) => onChange(next)}
+                label={label}
+            />
+        ),
+    }) as unknown as Field;
 
 const baseDefaults = (): { style: BlockStyleValue; advanced: AdvancedValue } => ({
     style: defaultStyle(),
@@ -295,26 +310,38 @@ const Heading: ComponentConfig<HeadingProps> = {
 const Text: ComponentConfig<TextProps> = {
     label: 'Text',
     fields: {
-        content: { type: 'textarea', label: 'Content', contentEditable: true },
+        content: { type: 'richtext', label: 'Content' },
         alignment: { type: 'radio', label: 'Alignment', options: ALIGNMENTS },
         ...baseFields(),
     },
     defaultProps: {
-        content: 'Write something here.',
+        content: '<p>Write something here.</p>',
         alignment: 'left',
         ...baseDefaults(),
     },
-    render: ({ id, content, alignment, advanced }) => (
-        <Block type="Text" id={id} advanced={advanced}>
-            <p className={`pb-text ${alignClass(alignment)}`}>{content}</p>
-        </Block>
-    ),
+    render: ({ id, content, alignment, advanced }) => {
+        const rawContent: unknown = content;
+        const textClass = `pb-text ${alignClass(alignment)}`;
+
+        return (
+            <Block type="Text" id={id} advanced={advanced}>
+                {typeof rawContent === 'string' ? (
+                    <div
+                        className={textClass}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(rawContent) }}
+                    />
+                ) : (
+                    <div className={textClass}>{rawContent as ReactNode}</div>
+                )}
+            </Block>
+        );
+    },
 };
 
 const Image: ComponentConfig<ImageProps> = {
     label: 'Image',
     fields: {
-        src: { type: 'text', label: 'Image URL' },
+        src: mediaUrlField('Image'),
         alt: { type: 'text', label: 'Alt text' },
         width: { type: 'number', label: 'Width (%)', min: 1, max: 100, step: 5 },
         alignment: { type: 'radio', label: 'Alignment', options: ALIGNMENTS },
@@ -677,7 +704,7 @@ const Gallery: ComponentConfig<GalleryProps> = {
             type: 'array',
             label: 'Images',
             arrayFields: {
-                src: { type: 'text', label: 'Image URL' },
+                src: mediaUrlField('Image'),
                 alt: { type: 'text', label: 'Alt text' },
             },
             defaultItemProps: { src: '', alt: '' },
@@ -726,6 +753,399 @@ const Gallery: ComponentConfig<GalleryProps> = {
     },
 };
 
+type AccordionItem = { title: string; content: string };
+type AccordionProps = BaseProps & { items: AccordionItem[]; openFirst: string };
+type TabsItem = { label: string; content: string };
+type TabsProps = BaseProps & { items: TabsItem[] };
+type TestimonialProps = BaseProps & { quote: string; author: string; role: string; avatar: string };
+type PricingFeature = { text: string };
+type PricingTableProps = BaseProps & {
+    title: string;
+    price: string;
+    period: string;
+    features: PricingFeature[];
+    buttonText: string;
+    buttonLink: string;
+    featured: string;
+};
+type SliderItem = { image: string; caption: string };
+type SliderProps = BaseProps & { items: SliderItem[]; height: number };
+type ColumnsProps = BaseProps & { count: string; gap: number; col1: Slot; col2: Slot; col3: Slot; col4: Slot };
+type FormField = { label: string; type: string; required: string };
+type FormProps = BaseProps & { fields: FormField[]; submitLabel: string; emailTo: string; successMessage: string };
+
+const Accordion: ComponentConfig<AccordionProps> = {
+    label: 'Accordion',
+    fields: {
+        items: {
+            type: 'array',
+            label: 'Items',
+            arrayFields: {
+                title: { type: 'text', label: 'Title' },
+                content: { type: 'textarea', label: 'Content' },
+            },
+            defaultItemProps: { title: 'Accordion title', content: 'Accordion content' },
+            getItemSummary: (item: AccordionItem) => item?.title || 'Item',
+        },
+        openFirst: {
+            type: 'radio',
+            label: 'Open first item',
+            options: [
+                { label: 'Yes', value: 'yes' },
+                { label: 'No', value: 'no' },
+            ],
+        },
+        ...baseFields(),
+    },
+    defaultProps: {
+        items: [{ title: 'Accordion title', content: 'Accordion content' }],
+        openFirst: 'yes',
+        ...baseDefaults(),
+    },
+    render: ({ id, items, openFirst, advanced }) => (
+        <Block type="Accordion" id={id} advanced={advanced}>
+            {Array.isArray(items) && items.length > 0 ? (
+                <div className="pb-accordion">
+                    {items.map((item, index) => (
+                        <details
+                            className="pb-accordion__item"
+                            key={index}
+                            open={openFirst === 'yes' && index === 0}
+                        >
+                            <summary className="pb-accordion__summary">{item.title || `Item ${index + 1}`}</summary>
+                            <div className="pb-accordion__content">{item.content}</div>
+                        </details>
+                    ))}
+                </div>
+            ) : (
+                <div className="pb-accordion__placeholder">Accordion</div>
+            )}
+        </Block>
+    ),
+};
+
+const Tabs: ComponentConfig<TabsProps> = {
+    label: 'Tabs',
+    fields: {
+        items: {
+            type: 'array',
+            label: 'Tabs',
+            arrayFields: {
+                label: { type: 'text', label: 'Label' },
+                content: { type: 'textarea', label: 'Content' },
+            },
+            defaultItemProps: { label: 'Tab title', content: 'Tab content' },
+            getItemSummary: (item: TabsItem) => item?.label || 'Tab',
+        },
+        ...baseFields(),
+    },
+    defaultProps: {
+        items: [
+            { label: 'Tab 1', content: 'First tab content' },
+            { label: 'Tab 2', content: 'Second tab content' },
+        ],
+        ...baseDefaults(),
+    },
+    render: ({ id, items, advanced }) => (
+        <Block type="Tabs" id={id} advanced={advanced}>
+            {Array.isArray(items) && items.length > 0 ? (
+                <div className="pb-tabs">
+                    {items.map((item, index) => (
+                        <div className="pb-tab" key={index}>
+                            <input
+                                className="pb-sr-only pb-tabs__input"
+                                type="radio"
+                                name={`${id ?? 'tabs'}-tabs`}
+                                id={`${id ?? 'tabs'}-tab-${index}`}
+                                defaultChecked={index === 0}
+                            />
+                            <label className="pb-tabs__label" htmlFor={`${id ?? 'tabs'}-tab-${index}`}>
+                                {item.label || `Tab ${index + 1}`}
+                            </label>
+                            <div className="pb-tabs__panel">{item.content}</div>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <div className="pb-tabs__placeholder">Tabs</div>
+            )}
+        </Block>
+    ),
+};
+
+const Testimonial: ComponentConfig<TestimonialProps> = {
+    label: 'Testimonial',
+    fields: {
+        quote: { type: 'textarea', label: 'Quote' },
+        author: { type: 'text', label: 'Author' },
+        role: { type: 'text', label: 'Role' },
+        avatar: mediaUrlField('Avatar'),
+        ...baseFields(),
+    },
+    defaultProps: {
+        quote: 'They delivered exactly what we needed.',
+        author: 'Happy Customer',
+        role: 'Founder',
+        avatar: '',
+        ...baseDefaults(),
+    },
+    render: ({ id, quote, author, role, avatar, advanced }) => {
+        const avatarUrl = safeMediaUrl(avatar);
+
+        return (
+            <Block type="Testimonial" id={id} advanced={advanced}>
+                <figure className="pb-testimonial">
+                    {avatarUrl ? <img className="pb-testimonial__avatar" src={avatarUrl} alt={author} /> : null}
+                    <blockquote className="pb-testimonial__quote">{quote}</blockquote>
+                    {(author || role) && (
+                        <figcaption className="pb-testimonial__meta">
+                            {author ? <strong className="pb-testimonial__author">{author}</strong> : null}
+                            {role ? <span className="pb-testimonial__role">{role}</span> : null}
+                        </figcaption>
+                    )}
+                </figure>
+            </Block>
+        );
+    },
+};
+
+const PricingTable: ComponentConfig<PricingTableProps> = {
+    label: 'Pricing Table',
+    fields: {
+        title: { type: 'text', label: 'Title' },
+        price: { type: 'text', label: 'Price' },
+        period: { type: 'text', label: 'Period' },
+        features: {
+            type: 'array',
+            label: 'Features',
+            arrayFields: { text: { type: 'text', label: 'Text' } },
+            defaultItemProps: { text: 'Feature' },
+            getItemSummary: (item: PricingFeature) => item?.text || 'Feature',
+        },
+        buttonText: { type: 'text', label: 'Button text' },
+        buttonLink: { type: 'text', label: 'Button link' },
+        featured: {
+            type: 'radio',
+            label: 'Featured',
+            options: [
+                { label: 'No', value: 'no' },
+                { label: 'Yes', value: 'yes' },
+            ],
+        },
+        ...baseFields(),
+    },
+    defaultProps: {
+        title: 'Starter',
+        price: '$19',
+        period: 'month',
+        features: [{ text: 'Feature one' }, { text: 'Feature two' }],
+        buttonText: 'Choose plan',
+        buttonLink: '#',
+        featured: 'no',
+        ...baseDefaults(),
+    },
+    render: ({ id, title, price, period, features, buttonText, buttonLink, featured, advanced }) => {
+        const isFeatured = featured === 'yes';
+
+        return (
+            <Block type="PricingTable" id={id} advanced={advanced}>
+                <div className={`pb-pricing${isFeatured ? ' pb-pricing--featured' : ''}`}>
+                    {title ? <h3 className="pb-pricing__title">{title}</h3> : null}
+                    <div className="pb-pricing__price">
+                        <span className="pb-pricing__amount">{price}</span>
+                        {period ? <span className="pb-pricing__period">/ {period}</span> : null}
+                    </div>
+                    {Array.isArray(features) && features.length > 0 && (
+                        <ul className="pb-pricing__features">
+                            {features.map((feature, index) => {
+                                const text = (feature?.text ?? '').trim();
+                                return text ? <li key={index}>{text}</li> : null;
+                            })}
+                        </ul>
+                    )}
+                    <a
+                        className={`pb-button pb-button--medium ${isFeatured ? 'pb-button--solid' : 'pb-button--outline'}`}
+                        href={safeLink(buttonLink)}
+                    >
+                        {buttonText || 'Choose plan'}
+                    </a>
+                </div>
+            </Block>
+        );
+    },
+};
+
+const Slider: ComponentConfig<SliderProps> = {
+    label: 'Slider',
+    fields: {
+        items: {
+            type: 'array',
+            label: 'Slides',
+            arrayFields: {
+                image: mediaUrlField('Image'),
+                caption: { type: 'text', label: 'Caption' },
+            },
+            defaultItemProps: { image: '', caption: '' },
+            getItemSummary: (item: SliderItem) => item?.caption || item?.image || 'Slide',
+        },
+        height: { type: 'number', label: 'Height (px)', min: 120, max: 800, step: 20 },
+        ...baseFields(),
+    },
+    defaultProps: {
+        items: [{ image: '', caption: '' }],
+        height: 360,
+        ...baseDefaults(),
+    },
+    render: ({ id, items, height, advanced }) => {
+        const slides = (Array.isArray(items) ? items : [])
+            .map((item) => ({ image: safeMediaUrl(item?.image ?? ''), caption: item?.caption ?? '' }))
+            .filter((item): item is { image: string; caption: string } => item.image !== null);
+        const px = Number.isFinite(height) ? Math.min(Math.max(height, 120), 800) : 360;
+
+        return (
+            <Block type="Slider" id={id} advanced={advanced}>
+                {slides.length > 0 ? (
+                    <div className="pb-slider" style={{ ['--pb-slider-height' as string]: `${px}px` }}>
+                        <div className="pb-slider__track">
+                            {slides.map((slide, index) => (
+                                <figure className="pb-slider__slide" key={index}>
+                                    <img src={slide.image} alt={slide.caption} loading="lazy" />
+                                    {slide.caption ? <figcaption className="pb-slider__caption">{slide.caption}</figcaption> : null}
+                                </figure>
+                            ))}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="pb-slider__placeholder">Slider</div>
+                )}
+            </Block>
+        );
+    },
+};
+
+const Columns: ComponentConfig<ColumnsProps> = {
+    label: 'Columns',
+    fields: {
+        count: {
+            type: 'radio',
+            label: 'Columns',
+            options: [
+                { label: '2 columns', value: '2' },
+                { label: '3 columns', value: '3' },
+                { label: '4 columns', value: '4' },
+            ],
+        },
+        gap: { type: 'number', label: 'Gap (px)', min: 0, max: 96, step: 4 },
+        col1: { type: 'slot', label: 'Column 1' },
+        col2: { type: 'slot', label: 'Column 2' },
+        col3: { type: 'slot', label: 'Column 3' },
+        col4: { type: 'slot', label: 'Column 4' },
+        ...baseFields(),
+    },
+    defaultProps: {
+        count: '3',
+        gap: 16,
+        col1: [],
+        col2: [],
+        col3: [],
+        col4: [],
+        ...baseDefaults(),
+    },
+    render: ({ id, count, gap, col1, col2, col3, col4, advanced }) => {
+        const countValue = [2, 3, 4].includes(Number(count)) ? Number(count) : 3;
+        const slots = [col1, col2, col3, col4].slice(0, countValue);
+        const gapPx = Number.isFinite(gap) ? Math.min(Math.max(gap, 0), 96) : 16;
+
+        return (
+            <Block type="Columns" id={id} advanced={advanced}>
+                <div
+                    className={`pb-columns pb-columns--${countValue}`}
+                    style={{ gap: `${gapPx}px`, gridTemplateColumns: `repeat(${countValue}, minmax(0, 1fr))` }}
+                >
+                    {slots.map((slot, index) => (
+                        <div className="pb-columns__col" key={index}>
+                            {slot({ style: { display: 'flex', flexDirection: 'column', flex: 1 } })}
+                        </div>
+                    ))}
+                </div>
+            </Block>
+        );
+    },
+};
+
+const Form: ComponentConfig<FormProps> = {
+    label: 'Form',
+    fields: {
+        fields: {
+            type: 'array',
+            label: 'Fields',
+            arrayFields: {
+                label: { type: 'text', label: 'Label' },
+                type: {
+                    type: 'radio',
+                    label: 'Type',
+                    options: [
+                        { label: 'Text', value: 'text' },
+                        { label: 'Email', value: 'email' },
+                        { label: 'Textarea', value: 'textarea' },
+                    ],
+                },
+                required: {
+                    type: 'radio',
+                    label: 'Required',
+                    options: [
+                        { label: 'No', value: 'no' },
+                        { label: 'Yes', value: 'yes' },
+                    ],
+                },
+            },
+            defaultItemProps: { label: 'Field', type: 'text', required: 'no' },
+            getItemSummary: (item: FormField) => item?.label || 'Field',
+        },
+        submitLabel: { type: 'text', label: 'Submit button text' },
+        emailTo: { type: 'text', label: 'Send to email (optional)' },
+        successMessage: { type: 'text', label: 'Success message' },
+        ...baseFields(),
+    },
+    defaultProps: {
+        fields: [
+            { label: 'Name', type: 'text', required: 'yes' },
+            { label: 'Email', type: 'email', required: 'yes' },
+            { label: 'Message', type: 'textarea', required: 'no' },
+        ],
+        submitLabel: 'Send message',
+        emailTo: '',
+        successMessage: 'Thank you! Your submission has been received.',
+        ...baseDefaults(),
+    },
+    render: ({ id, fields, submitLabel, advanced }) => {
+        const list = Array.isArray(fields) ? fields : [];
+
+        return (
+            <Block type="Form" id={id} advanced={advanced}>
+                <div className="pb-form">
+                    {list.map((field, index) => (
+                        <div className="pb-form__field" key={index}>
+                            <label>
+                                {field.label || `Field ${index + 1}`}
+                                {field.required === 'yes' ? ' *' : ''}
+                            </label>
+                            {field.type === 'textarea' ? (
+                                <textarea rows={4} disabled />
+                            ) : (
+                                <input type={field.type === 'email' ? 'email' : 'text'} disabled />
+                            )}
+                        </div>
+                    ))}
+                    <button className="pb-button pb-button--solid pb-button--medium" type="button" disabled>
+                        {submitLabel || 'Submit'}
+                    </button>
+                </div>
+            </Block>
+        );
+    },
+};
+
 export type CustomWidgetDefinition = {
     type: string;
     label: string;
@@ -742,6 +1162,7 @@ export function createPuckConfig(
 ): Config {
     const components: Record<string, ComponentConfig<any>> = {
         Container,
+        Columns,
         Heading,
         Text,
         Image,
@@ -751,17 +1172,30 @@ export function createPuckConfig(
         Icon,
         IconBox,
         Gallery,
+        Accordion,
+        Tabs,
+        Testimonial,
+        PricingTable,
+        Slider,
+        Form,
         Spacer,
     };
 
     const categories: Record<string, { title: string; components: string[] }> = {
         content: {
             title: 'Content',
-            components: ['Heading', 'Text', 'Image', 'Button', 'Video', 'Divider', 'Icon', 'IconBox', 'Gallery'],
+            components: [
+                'Heading', 'Text', 'Image', 'Button', 'Video', 'Divider', 'Icon', 'IconBox',
+                'Gallery', 'Accordion', 'Tabs', 'Testimonial', 'PricingTable', 'Slider',
+            ],
         },
         layout: {
             title: 'Layout',
-            components: ['Container', 'Spacer'],
+            components: ['Container', 'Columns', 'Spacer'],
+        },
+        forms: {
+            title: 'Forms',
+            components: ['Form'],
         },
     };
 

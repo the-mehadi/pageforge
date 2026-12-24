@@ -8,16 +8,20 @@ use Pageforge\PageBuilder\Widgets\WidgetRegistry;
 
 class PageRenderer
 {
+    private ?string $pageSlug = null;
+
     public function __construct(
         private readonly WidgetRegistry $widgets,
     ) {}
 
     public function render(Page $page): array
     {
+        $this->pageSlug = $page->slug;
         $data = $page->publishedData();
         $design = Setting::getValue('design', []);
         $css = BlockStyle::designCss($design);
         $html = $this->renderBlocks(is_array($data['content'] ?? null) ? $data['content'] : [], $css);
+        $this->pageSlug = null;
 
         return [
             'html' => $html,
@@ -48,6 +52,11 @@ class PageRenderer
         return $html;
     }
 
+    public function containsType(array $data, string $type): bool
+    {
+        return $this->valueContainsType($data, $type);
+    }
+
     private function renderBlock(string $type, array $props, string &$css, string $path): string
     {
         $slug = $this->viewSlug($type);
@@ -63,6 +72,7 @@ class PageRenderer
             $inner = view('pagebuilder::blocks.container', [
                 'props' => $props,
                 'children' => $childHtml,
+                'pageSlug' => $this->pageSlug,
             ])->render();
         } else {
             $candidate = 'pagebuilder::blocks.'.$slug;
@@ -71,7 +81,19 @@ class PageRenderer
                 return '';
             }
 
-            $inner = view($candidate, ['props' => $props])->render();
+            $slots = [];
+
+            foreach ($props as $propName => $value) {
+                if (is_string($propName) && $this->isBlockList($value)) {
+                    $slots[$propName] = $this->renderBlocks($value, $css, $path.'-'.$propName);
+                }
+            }
+
+            $inner = view($candidate, [
+                'props' => $props,
+                'slots' => $slots,
+                'pageSlug' => $this->pageSlug,
+            ])->render();
         }
 
         $css .= BlockStyle::css($props, $type);
@@ -81,6 +103,40 @@ class PageRenderer
         $classes = trim('pb-block pb-block--'.$type.' '.$customClass);
 
         return '<div id="'.e($id).'" class="'.e($classes).'" data-pb-type="'.e($type).'">'.$inner.'</div>';
+    }
+
+    private function isBlockList(mixed $value): bool
+    {
+        if (! is_array($value) || $value === [] || ! array_is_list($value)) {
+            return false;
+        }
+
+        foreach ($value as $item) {
+            if (! is_array($item) || ! is_string($item['type'] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function valueContainsType(mixed $value, string $type): bool
+    {
+        if (! is_array($value)) {
+            return false;
+        }
+
+        if (is_string($value['type'] ?? null) && $value['type'] === $type) {
+            return true;
+        }
+
+        foreach ($value as $item) {
+            if (is_array($item) && $this->valueContainsType($item, $type)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function viewSlug(string $type): string

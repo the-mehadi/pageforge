@@ -1,0 +1,61 @@
+{
+    "name": "About Page",
+    "schema_version": 1,
+    "data": {
+        "root": {
+            "props": {}
+        },
+        "content": [
+            {
+                "type": "Heading",
+                "props": {
+                    "id": "starter-about-title",
+                    "text": "About us",
+                    "tag": "h1",
+                    "alignment": "left",
+                    "color": "",
+                    "style": { "spacing": { "margin": "0 0 12px" } },
+                    "advanced": {}
+                }
+            },
+            {
+                "type": "Columns",
+                "props": {
+                    "id": "starter-about-columns",
+                    "count": "2",
+                    "gap": 24,
+                    "col1": [
+                        {
+                            "type": "Text",
+                            "props": {
+                                "id": "starter-about-text",
+                                "content": "<p>Tell visitors who you are and what you do.</p>",
+                                "alignment": "left",
+                                "style": {},
+                                "advanced": {}
+                            }
+                        }
+                    ],
+                    "col2": [
+                        {
+                            "type": "Testimonial",
+                            "props": {
+                                "id": "starter-about-testimonial",
+                                "quote": "They delivered exactly what we needed.",
+                                "author": "Happy Customer",
+                                "role": "Founder",
+                                "avatar": "",
+                                "style": {},
+                                "advanced": {}
+                            }
+                        }
+                    ],
+                    "col3": [],
+                    "col4": [],
+                    "style": {},
+                    "advanced": {}
+                }
+            }
+        ]
+    }
+}

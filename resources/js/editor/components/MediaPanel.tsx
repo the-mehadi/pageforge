@@ -5,9 +5,11 @@ import { Modal } from './Modal';
 type MediaPanelProps = {
     api: EditorApi;
     onClose: () => void;
+    title?: string;
+    onSelect?: (media: MediaRecord) => void;
 };
 
-export function MediaPanel({ api, onClose }: MediaPanelProps) {
+export function MediaPanel({ api, onClose, title = 'Media library', onSelect }: MediaPanelProps) {
     const [items, setItems] = useState<MediaRecord[]>([]);
     const [query, setQuery] = useState('');
     const [alt, setAlt] = useState('');
@@ -83,7 +85,7 @@ export function MediaPanel({ api, onClose }: MediaPanelProps) {
     };
 
     return (
-        <Modal title="Media library" onClose={onClose}>
+        <Modal title={title} onClose={onClose}>
             <div className="pf-form-row">
                 <label htmlFor="pf-media-alt">Alt text for next upload</label>
                 <input
@@ -146,6 +148,9 @@ export function MediaPanel({ api, onClose }: MediaPanelProps) {
                                 placeholder="Alt text"
                             />
                             <div className="pf-media-card__actions">
+                                {onSelect && (
+                                    <button className="pf-mini-button" type="button" onClick={() => onSelect(media)}>Select</button>
+                                )}
                                 <button className="pf-mini-button" type="button" onClick={() => copyUrl(media)}>Copy URL</button>
                                 <button className="pf-mini-button" type="button" onClick={() => saveAlt(media)}>Save alt</button>
                                 <button className="pf-mini-button pf-mini-button--danger" type="button" onClick={() => remove(media)}>Delete</button>

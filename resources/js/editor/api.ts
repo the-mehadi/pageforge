@@ -15,7 +15,16 @@ export type PageRecord = {
 export type SavePayload = {
     title: string;
     data: Data;
+    meta?: Record<string, unknown> | null;
     expected_updated_at?: string | null;
+};
+
+export type StarterTemplate = {
+    id: string;
+    name: string;
+    slug: string;
+    data: Partial<Data> | Record<string, unknown>;
+    schema_version: number;
 };
 
 export type RevisionRecord = {
@@ -164,6 +173,8 @@ export function createApi(apiBase: string, csrfToken: string) {
                 (body) => body.data,
             ),
         deleteTemplate: (id: number): Promise<void> => request<void>(`/templates/${id}`, { method: 'DELETE' }),
+        starterTemplatesList: (): Promise<StarterTemplate[]> =>
+            request<{ data: StarterTemplate[] }>('/starter-templates').then((body) => body.data),
         widgetsList: (): Promise<WidgetDefinition[]> =>
             request<{ data: WidgetDefinition[] }>('/widgets').then((body) => body.data),
         widgetPreview: (type: string, props: Record<string, unknown>): Promise<string> =>

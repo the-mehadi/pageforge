@@ -5,6 +5,7 @@ use Pageforge\PageBuilder\Enums\PageStatus;
 use Pageforge\PageBuilder\Models\Page;
 use Pageforge\PageBuilder\Models\Setting;
 use Pageforge\PageBuilder\Support\BlockStyle;
+use Pageforge\PageBuilder\Support\HtmlSanitizer;
 
 uses(RefreshDatabase::class);
 
@@ -172,6 +173,45 @@ it('generates sanitized responsive css and design variables', function () {
         ->and(BlockStyle::cssClass(['advanced' => ['cssClass' => 'foo bar! <script>']]))->toBe('foo bar script')
         ->and(BlockStyle::designCss(['colors' => ['primary' => '#ff0000', 'text' => '#111111'], 'fonts' => ['base' => 'Inter, sans-serif']]))
         ->toBe(':root{--pb-color-primary:#ff0000;--pb-color-text:#111111;--pb-font-base:Inter, sans-serif;}');
+});
+
+it('sanitizes rich text content and keeps safe links', function () {
+    $content = '<p>Hello <strong>world</strong><script>alert(1)</script> <a href="javascript:alert(1)" onclick="x()">bad</a> <a href="https://example.com" target="_blank">good</a></p><iframe src="https://evil.test"></iframe><img src="x" onerror="alert(1)">';
+
+    $data = [
+        'root' => ['props' => []],
+        'content' => [
+            [
+                'type' => 'Text',
+                'props' => ['id' => 'text-rich', 'content' => $content, 'alignment' => 'left'],
+            ],
+        ],
+    ];
+
+    Page::create([
+        'title' => 'Rich',
+        'slug' => 'rich',
+        'status' => PageStatus::Published,
+        'published_at' => now(),
+        'data' => $data,
+        'published_data' => $data,
+    ]);
+
+    $this->get('/pages/rich')
+        ->assertOk()
+        ->assertSee('<p>Hello <strong>world</strong>', false)
+        ->assertSee('<a href="https://example.com" target="_blank" rel="noopener noreferrer">good</a>', false)
+        ->assertSee('bad', false)
+        ->assertDontSee('<script', false)
+        ->assertDontSee('javascript:', false)
+        ->assertDontSee('onclick', false)
+        ->assertDontSee('<iframe', false)
+        ->assertDontSee('<img', false);
+
+    expect(HtmlSanitizer::sanitize('<p>A</p><script>x</script><a href="/ok" onclick="bad">Link</a>'))
+        ->toBe('<p>A</p><a href="/ok">Link</a>')
+        ->and(HtmlSanitizer::sanitize('Plain & simple'))
+        ->toBe('Plain &amp; simple');
 });
 
 it('emits design system variables in public pages and forgets cache on design save', function () {

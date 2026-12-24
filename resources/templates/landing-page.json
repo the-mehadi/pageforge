@@ -1,0 +1,50 @@
+{
+    "name": "Landing Page",
+    "schema_version": 1,
+    "data": {
+        "root": {
+            "props": {}
+        },
+        "content": [
+            {
+                "type": "Heading",
+                "props": {
+                    "id": "starter-hero-title",
+                    "text": "Build something people love",
+                    "tag": "h1",
+                    "alignment": "center",
+                    "color": "",
+                    "style": {
+                        "spacing": { "margin": "0 0 12px" },
+                        "typography": { "fontSize": "42px" },
+                        "mobile": { "typography": { "fontSize": "30px" } }
+                    },
+                    "advanced": {}
+                }
+            },
+            {
+                "type": "Text",
+                "props": {
+                    "id": "starter-hero-text",
+                    "content": "<p>Describe your product or service in a couple of sentences.</p>",
+                    "alignment": "center",
+                    "style": { "spacing": { "margin": "0 0 16px" } },
+                    "advanced": {}
+                }
+            },
+            {
+                "type": "Button",
+                "props": {
+                    "id": "starter-hero-button",
+                    "text": "Get started",
+                    "link": "#",
+                    "newTab": "no",
+                    "variant": "solid",
+                    "size": "medium",
+                    "style": { "spacing": { "margin": "0 0 12px" } },
+                    "advanced": {}
+                }
+            }
+        ]
+    }
+}

@@ -19,6 +19,7 @@ class Page extends Model
         'status',
         'data',
         'published_data',
+        'published_meta',
         'schema_version',
         'meta',
         'published_at',
@@ -31,6 +32,7 @@ class Page extends Model
         return [
             'data' => 'array',
             'published_data' => 'array',
+            'published_meta' => 'array',
             'meta' => 'array',
             'status' => PageStatus::class,
             'schema_version' => 'integer',
@@ -72,6 +74,7 @@ class Page extends Model
     public function publish(?Carbon $at = null): void
     {
         $this->published_data = $this->data;
+        $this->published_meta = $this->meta;
         $this->status = PageStatus::Published;
         $this->published_at = $at ?? now();
         $this->save();
@@ -84,9 +87,15 @@ class Page extends Model
         $this->status = PageStatus::Draft;
         $this->published_at = null;
         $this->published_data = null;
+        $this->published_meta = null;
         $this->save();
 
         $this->forgetCache();
+    }
+
+    public function publishedMeta(): array
+    {
+        return is_array($this->published_meta) ? $this->published_meta : [];
     }
 
     public function publishedData(): array

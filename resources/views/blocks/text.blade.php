@@ -1,1 +1,1 @@
-<p class="pb-text {{ \Pageforge\PageBuilder\Support\BlockData::alignClass($props['alignment'] ?? null) }}">{{ $props['content'] ?? '' }}</p>
+<div class="pb-text {{ \Pageforge\PageBuilder\Support\BlockData::alignClass($props['alignment'] ?? null) }}">{!! \Pageforge\PageBuilder\Support\HtmlSanitizer::sanitize($props['content'] ?? '') !!}</div>

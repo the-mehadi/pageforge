@@ -44,6 +44,33 @@ class TemplateController extends Controller
         return response()->json(['data' => $this->payload($template)], 201);
     }
 
+    public function starters(): JsonResponse
+    {
+        $directory = dirname(__DIR__, 4).'/resources/templates';
+        $templates = [];
+
+        foreach (glob($directory.'/*.json') ?: [] as $file) {
+            $decoded = json_decode((string) file_get_contents($file), true);
+
+            if (! is_array($decoded) || ! is_array($decoded['data'] ?? null)) {
+                continue;
+            }
+
+            $slug = pathinfo($file, PATHINFO_FILENAME);
+
+            $templates[] = [
+                'id' => 'starter-'.$slug,
+                'name' => (string) ($decoded['name'] ?? Str::headline($slug)),
+                'slug' => $slug,
+                'data' => $decoded['data'],
+                'schema_version' => (int) ($decoded['schema_version'] ?? 1),
+                'created_at' => null,
+            ];
+        }
+
+        return response()->json(['data' => $templates]);
+    }
+
     public function destroy(Template $template): Response
     {
         $template->delete();
