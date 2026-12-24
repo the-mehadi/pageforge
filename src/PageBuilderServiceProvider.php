@@ -1,0 +1,48 @@
+<?php
+
+namespace Pageforge\PageBuilder;
+
+use Illuminate\Support\ServiceProvider;
+use Pageforge\PageBuilder\Console\InstallCommand;
+use Pageforge\PageBuilder\Console\PublishAssetsCommand;
+use Pageforge\PageBuilder\Http\Middleware\AuthorizePageBuilder;
+
+class PageBuilderServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/pagebuilder.php', 'pagebuilder');
+
+        $this->app->singleton(PageBuilder::class);
+    }
+
+    public function boot(): void
+    {
+        $this->app['router']->aliasMiddleware('pagebuilder.authorize', AuthorizePageBuilder::class);
+
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'pagebuilder');
+        $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+
+        if ($this->app->runningInConsole()) {
+            $this->publishes([
+                __DIR__.'/../config/pagebuilder.php' => config_path('pagebuilder.php'),
+            ], 'pagebuilder-config');
+
+            $this->publishes([
+                __DIR__.'/../resources/views' => resource_path('views/vendor/pagebuilder'),
+            ], 'pagebuilder-views');
+
+            if (is_dir(__DIR__.'/../public')) {
+                $this->publishes([
+                    __DIR__.'/../public' => public_path('vendor/pagebuilder'),
+                ], 'pagebuilder-assets');
+            }
+
+            $this->commands([
+                InstallCommand::class,
+                PublishAssetsCommand::class,
+            ]);
+        }
+    }
+}
