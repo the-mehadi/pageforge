@@ -8,10 +8,18 @@
     <link rel="stylesheet" href="{{ asset('vendor/pagebuilder/pagebuilder-editor.css') }}">
 </head>
 <body>
+    @php
+        $themeId = request()->integer('theme');
+        $popupId = request()->integer('popup');
+        $editorMode = $themeId ? 'theme' : ($popupId ? 'popup' : 'page');
+        $editorItemId = $themeId ?: ($popupId ?: '');
+    @endphp
     <div
         id="pagebuilder-editor"
         data-api-base="{{ url(config('pagebuilder.editor.prefix').'/api') }}"
         data-page-id="{{ request()->integer('page') ?: '' }}"
+        data-editor-mode="{{ $editorMode }}"
+        data-item-id="{{ $editorItemId }}"
         data-csrf-token="{{ csrf_token() }}"
     >Loading editor...</div>
     <script type="module" src="{{ asset('vendor/pagebuilder/pagebuilder-editor.js') }}"></script>

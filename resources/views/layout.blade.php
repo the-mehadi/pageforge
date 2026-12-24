@@ -19,6 +19,7 @@
     <style>{!! $styles ?? '' !!}</style>
 </head>
 <body>
+    {!! $header ?? '' !!}
     <main class="pb-public-page">
         @if (session('pagebuilder_form_success'))
             <div class="pb-form-message pb-form-message--success" role="status">{{ session('pagebuilder_form_success') }}</div>
@@ -28,5 +29,10 @@
         @endif
         {!! $content ?? '' !!}
     </main>
+    {!! $footer ?? '' !!}
+    {!! $popups ?? '' !!}
+    @if (! empty($popups))
+        <script defer src="{{ asset('vendor/pagebuilder/pagebuilder-popups.js') }}"></script>
+    @endif
 </body>
 </html>

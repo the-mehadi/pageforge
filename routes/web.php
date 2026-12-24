@@ -4,9 +4,12 @@ use Illuminate\Support\Facades\Route;
 use Pageforge\PageBuilder\Http\Controllers\Admin\DesignController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\MediaController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\PageController;
+use Pageforge\PageBuilder\Http\Controllers\Admin\PopupController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\RevisionController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\TemplateController;
+use Pageforge\PageBuilder\Http\Controllers\Admin\ThemeController;
 use Pageforge\PageBuilder\Http\Controllers\Admin\WidgetController;
+use Pageforge\PageBuilder\Http\Controllers\PublicArchiveController;
 use Pageforge\PageBuilder\Http\Controllers\PublicFormController;
 use Pageforge\PageBuilder\Http\Controllers\PublicPageController;
 
@@ -42,6 +45,10 @@ Route::domain(config('pagebuilder.editor.domain'))
                 Route::get('starter-templates', [TemplateController::class, 'starters'])
                     ->name('starter-templates.index');
 
+                Route::apiResource('theme-templates', ThemeController::class)
+                    ->parameters(['theme-templates' => 'themeTemplate']);
+                Route::apiResource('popups', PopupController::class);
+
                 Route::get('widgets', [WidgetController::class, 'index'])->name('widgets.index');
                 Route::post('widgets/{type}/preview', [WidgetController::class, 'preview'])->name('widgets.preview');
             });
@@ -54,6 +61,7 @@ if (config('pagebuilder.public.enabled')) {
         ->middleware(config('pagebuilder.public.middleware'))
         ->name('pagebuilder.public.')
         ->group(function () {
+            Route::get('/', [PublicArchiveController::class, 'show'])->name('archive');
             Route::get('/{slug}', [PublicPageController::class, 'show'])->name('show');
             Route::post('/forms/{slug}/{blockId}', [PublicFormController::class, 'submit'])
                 ->name('forms.submit');

@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Theme builder: header/footer/single/archive/not_found templates with conditions, priority, active flag, theme editor mode, Theme panel, `PageContent` block, public archive route, custom 404 rendering, and cache invalidation.
+- Dynamic data registry (`PageBuilder::dynamicData()`) and Loop block with built-in `pages` source.
+- Popup builder: popup editor mode, Popups panel, triggers (page load, delay, scroll, exit intent, click), display conditions, public popup markup/CSS/JS with conditional script loading, and cache invalidation.
+- End-to-end workflow test and legacy v1 rendering test.
+- `doc/remaining-work.md` roadmap and README sections for theme builder, popups, and dynamic data.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

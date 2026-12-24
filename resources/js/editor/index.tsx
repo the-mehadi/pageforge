@@ -18,6 +18,8 @@ if (root) {
             <Editor
                 apiBase={root.dataset.apiBase || '/admin/pagebuilder/api'}
                 pageId={root.dataset.pageId ? Number(root.dataset.pageId) : null}
+                mode={(root.dataset.editorMode as 'page' | 'theme' | 'popup') || 'page'}
+                itemId={root.dataset.itemId ? Number(root.dataset.itemId) : null}
                 csrfToken={csrfToken}
             />
         </StrictMode>,

@@ -753,6 +753,77 @@ const Gallery: ComponentConfig<GalleryProps> = {
     },
 };
 
+type PageContentProps = BaseProps;
+
+const PageContent: ComponentConfig<PageContentProps> = {
+    label: 'Page Content',
+    fields: {
+        ...baseFields(),
+    },
+    defaultProps: {
+        ...baseDefaults(),
+    },
+    render: ({ id, advanced }) => (
+        <Block type="PageContent" id={id} advanced={advanced}>
+            <div className="pb-page-content">
+                <div className="pb-loop__placeholder">Page content (theme templates)</div>
+            </div>
+        </Block>
+    ),
+};
+
+type LoopProps = BaseProps & {
+    source: string;
+    columns: string;
+    showImage: string;
+    showExcerpt: string;
+};
+
+const Loop: ComponentConfig<LoopProps> = {
+    label: 'Loop',
+    fields: {
+        source: { type: 'text', label: 'Data source key', placeholder: 'pages' },
+        columns: {
+            type: 'radio',
+            label: 'Columns',
+            options: [
+                { label: '1', value: '1' },
+                { label: '2', value: '2' },
+                { label: '3', value: '3' },
+            ],
+        },
+        showImage: {
+            type: 'radio',
+            label: 'Show image',
+            options: [
+                { label: 'Yes', value: 'yes' },
+                { label: 'No', value: 'no' },
+            ],
+        },
+        showExcerpt: {
+            type: 'radio',
+            label: 'Show excerpt',
+            options: [
+                { label: 'Yes', value: 'yes' },
+                { label: 'No', value: 'no' },
+            ],
+        },
+        ...baseFields(),
+    },
+    defaultProps: {
+        source: 'pages',
+        columns: '3',
+        showImage: 'yes',
+        showExcerpt: 'yes',
+        ...baseDefaults(),
+    },
+    render: ({ id, source, advanced }) => (
+        <Block type="Loop" id={id} advanced={advanced}>
+            <div className="pb-loop__placeholder">Loop: {source || 'pages'}</div>
+        </Block>
+    ),
+};
+
 type AccordionItem = { title: string; content: string };
 type AccordionProps = BaseProps & { items: AccordionItem[]; openFirst: string };
 type TabsItem = { label: string; content: string };
@@ -1178,6 +1249,8 @@ export function createPuckConfig(
         PricingTable,
         Slider,
         Form,
+        PageContent,
+        Loop,
         Spacer,
     };
 
@@ -1196,6 +1269,10 @@ export function createPuckConfig(
         forms: {
             title: 'Forms',
             components: ['Form'],
+        },
+        theme: {
+            title: 'Theme',
+            components: ['PageContent', 'Loop'],
         },
     };
 

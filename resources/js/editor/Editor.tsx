@@ -1,24 +1,37 @@
 import type { Data } from '@puckeditor/core';
 import { Puck } from '@puckeditor/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createApi, type DesignRecord, type EditorApi, type MediaRecord, type PageRecord, type WidgetDefinition } from './api';
+import {
+    createApi,
+    type DesignRecord,
+    type EditorApi,
+    type MediaRecord,
+    type PageRecord,
+    type PopupRecord,
+    type ThemeTemplateRecord,
+    type WidgetDefinition,
+} from './api';
 import { DesignPanel } from './components/DesignPanel';
 import { MediaPanel } from './components/MediaPanel';
 import { MediaPickerContext, type MediaPickerApi, type PickedMedia } from './components/MediaPickerContext';
 import { Modal } from './components/Modal';
+import { PopupsPanel } from './components/PopupsPanel';
 import { RevisionsPanel } from './components/RevisionsPanel';
 import { SeoPanel } from './components/SeoPanel';
 import { TemplatesPanel } from './components/TemplatesPanel';
+import { ThemeBuilderPanel } from './components/ThemeBuilderPanel';
 import { createPuckConfig } from './puck/config';
 import { buildPageCss } from './puck/style';
 
 type EditorProps = {
     apiBase: string;
     pageId: number | null;
+    mode: 'page' | 'theme' | 'popup';
+    itemId: number | null;
     csrfToken: string;
 };
 
-type ActiveModal = 'media' | 'design' | 'templates' | 'revisions' | 'seo' | null;
+type ActiveModal = 'media' | 'design' | 'templates' | 'revisions' | 'seo' | 'theme' | 'popups' | null;
 
 const emptyData = (): Data => ({ root: { props: {} }, content: [] });
 
@@ -42,7 +55,7 @@ function statusLabel(page: PageRecord): string {
     return page.status;
 }
 
-export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
+export function Editor({ apiBase, pageId, mode = 'page', itemId, csrfToken }: EditorProps) {
     const api: EditorApi = useMemo(() => createApi(apiBase, csrfToken), [apiBase, csrfToken]);
     const [pages, setPages] = useState<PageRecord[]>([]);
     const [currentId, setCurrentId] = useState<number | null>(null);
@@ -66,6 +79,8 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     const [scheduleAt, setScheduleAt] = useState('');
     const [customWidgets, setCustomWidgets] = useState<WidgetDefinition[]>([]);
     const [design, setDesign] = useState<DesignRecord | undefined>(undefined);
+    const [themeItem, setThemeItem] = useState<ThemeTemplateRecord | null>(null);
+    const [popupItem, setPopupItem] = useState<PopupRecord | null>(null);
     const lastSavedJson = useRef('');
 
     const syncUrl = (id: number | null) => {
@@ -126,14 +141,87 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         syncUrl(null);
     };
 
+    const loadLayoutItem = (name: string, rawData: Partial<Data> | Record<string, unknown> | null) => {
+        const next = toEditorData((rawData ?? null) as PageRecord['puck']);
+
+        lastSavedJson.current = JSON.stringify(next);
+        setCurrentId(null);
+        setTitle(name);
+        setMeta({});
+        setData(next);
+        setLatestData(next);
+        setUpdatedAt(null);
+        setEditorKey((key) => key + 1);
+        setNotice('');
+        setError('');
+        setDirty(false);
+        setAutoSavePaused(false);
+    };
+
     useEffect(() => {
         let cancelled = false;
+        const widgetsPromise = api.widgetsList().catch(() => [] as WidgetDefinition[]);
+        const designPromise = api.getDesign().catch(() => null);
 
-        Promise.all([
-            api.list(),
-            api.widgetsList().catch(() => [] as WidgetDefinition[]),
-            api.getDesign().catch(() => null),
-        ])
+        if (mode === 'theme') {
+            Promise.all([widgetsPromise, designPromise, api.themeTemplateShow(itemId ?? 0)])
+                .then(([widgetDefinitions, designSettings, item]) => {
+                    if (cancelled) {
+                        return;
+                    }
+
+                    setCustomWidgets(widgetDefinitions);
+
+                    if (designSettings) {
+                        setDesign(designSettings);
+                    }
+
+                    setThemeItem(item);
+                    loadLayoutItem(item.name, item.data);
+                    setLoading(false);
+                })
+                .catch((err: unknown) => {
+                    if (!cancelled) {
+                        setError(err instanceof Error ? err.message : 'Could not load theme template.');
+                        setLoading(false);
+                    }
+                });
+
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        if (mode === 'popup') {
+            Promise.all([widgetsPromise, designPromise, api.popupShow(itemId ?? 0)])
+                .then(([widgetDefinitions, designSettings, item]) => {
+                    if (cancelled) {
+                        return;
+                    }
+
+                    setCustomWidgets(widgetDefinitions);
+
+                    if (designSettings) {
+                        setDesign(designSettings);
+                    }
+
+                    setPopupItem(item);
+                    loadLayoutItem(item.name, item.data);
+                    setLoading(false);
+                })
+                .catch((err: unknown) => {
+                    if (!cancelled) {
+                        setError(err instanceof Error ? err.message : 'Could not load popup.');
+                        setLoading(false);
+                    }
+                });
+
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        Promise.all([api.list(), widgetsPromise, designPromise])
             .then(([rows, widgetDefinitions, designSettings]) => {
                 if (cancelled) {
                     return;
@@ -168,7 +256,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         };
     }, []);
 
-    const save = async (puckData: Data, quiet = false): Promise<PageRecord | null> => {
+    const save = async (puckData: Data, quiet = false): Promise<PageRecord | boolean | null> => {
         if (saving) {
             return null;
         }
@@ -187,6 +275,55 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         }
 
         try {
+            if (mode === 'theme' || mode === 'popup') {
+                const layoutName = title.trim() || (mode === 'theme' ? 'Untitled template' : 'Untitled popup');
+
+                if (!title.trim()) {
+                    setTitle(layoutName);
+                }
+
+                if (mode === 'theme') {
+                    if (!themeItem) {
+                        return null;
+                    }
+
+                    const saved = await api.updateThemeTemplate(themeItem.id, {
+                        name: layoutName,
+                        type: themeItem.type,
+                        conditions: themeItem.conditions,
+                        priority: themeItem.priority,
+                        is_active: themeItem.is_active,
+                        data: puckData,
+                    });
+                    setThemeItem(saved);
+                } else {
+                    if (!popupItem) {
+                        return null;
+                    }
+
+                    const saved = await api.updatePopup(popupItem.id, {
+                        name: layoutName,
+                        conditions: popupItem.conditions,
+                        trigger_type: popupItem.trigger_type,
+                        trigger_value: popupItem.trigger_value,
+                        priority: popupItem.priority,
+                        is_active: popupItem.is_active,
+                        data: puckData,
+                    });
+                    setPopupItem(saved);
+                }
+
+                lastSavedJson.current = JSON.stringify(puckData);
+                setDirty(false);
+                setAutoSavePaused(false);
+
+                if (!quiet) {
+                    setNotice(mode === 'theme' ? 'Template saved' : 'Popup saved');
+                }
+
+                return true;
+            }
+
             const payload = {
                 title: saveTitle,
                 data: puckData,
@@ -221,8 +358,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
                 setAutoSavePaused(true);
             }
 
-            setError(err instanceof Error ? err.message : 'Could not save page.');
-
+            setError(err instanceof Error ? err.message : 'Could not save.');
             return null;
         } finally {
             setSaving(false);
@@ -240,7 +376,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         try {
             const saved = await save(latestData ?? data ?? emptyData(), true);
 
-            if (!saved) {
+            if (!saved || typeof saved !== 'object') {
                 return;
             }
 
@@ -307,7 +443,13 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
     }, [dirty]);
 
     useEffect(() => {
-        if (!dirty || saving || currentId === null || autoSavePaused || !latestData || actionBusy) {
+        const canAutoSave = mode === 'page'
+            ? currentId !== null
+            : mode === 'theme'
+                ? themeItem !== null
+                : popupItem !== null;
+
+        if (!dirty || saving || !canAutoSave || autoSavePaused || !latestData || actionBusy) {
             return;
         }
 
@@ -316,7 +458,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         }, 2500);
 
         return () => window.clearTimeout(timer);
-    }, [dirty, saving, currentId, autoSavePaused, latestData, title, actionBusy, meta]);
+    }, [dirty, saving, currentId, autoSavePaused, latestData, title, actionBusy, meta, mode, themeItem, popupItem]);
 
     const previewWidget = useCallback(
         (type: string, props: Record<string, unknown>) => api.widgetPreview(type, props),
@@ -386,7 +528,7 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
         return <div className="pf-loading">{error || 'Unable to load editor.'}</div>;
     }
 
-    const currentPage = currentId !== null ? pages.find((page) => page.id === currentId) : undefined;
+    const currentPage = mode === 'page' && currentId !== null ? pages.find((page) => page.id === currentId) : undefined;
     const isPublished = currentPage?.status === 'published';
     const busy = saving || actionBusy;
 
@@ -398,98 +540,153 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
             <div className="pf-toolbar">
                 <span className="pf-toolbar__brand">PageForge</span>
 
-                <select
-                    className="pf-toolbar__select"
-                    aria-label="Page"
-                    value={currentId === null ? '' : currentId}
-                    onChange={(event) => onSelect(event.target.value)}
-                    disabled={busy}
-                >
-                    {currentId === null && <option value="">New page</option>}
-                    {pages.map((page) => (
-                        <option key={page.id} value={page.id}>
-                            {page.title} ({statusLabel(page)})
-                        </option>
-                    ))}
-                </select>
-
-                <input
-                    className="pf-toolbar__title"
-                    type="text"
-                    aria-label="Title"
-                    placeholder="Page title"
-                    value={title}
-                    onChange={(event) => {
-                        setTitle(event.target.value);
-                        setDirty(true);
-                    }}
-                    disabled={busy}
-                />
-
-                <div className="pf-toolbar__group">
-                    <button className="pf-toolbar__button" type="button" onClick={startNew} disabled={busy}>
-                        New page
-                    </button>
-                    <button
-                        className="pf-toolbar__button"
-                        type="button"
-                        onClick={() => void save(latestData)}
-                        disabled={busy}
-                    >
-                        Save draft
-                    </button>
-                    <button
-                        className="pf-toolbar__button pf-toolbar__button--primary"
-                        type="button"
-                        onClick={() => setPublishOpen(true)}
-                        disabled={busy}
-                    >
-                        Publish
-                    </button>
-                    {isPublished && (
-                        <button
-                            className="pf-toolbar__button pf-toolbar__button--danger"
-                            type="button"
-                            onClick={() => void unpublish()}
+                {mode === 'page' && (
+                    <>
+                        <select
+                            className="pf-toolbar__select"
+                            aria-label="Page"
+                            value={currentId === null ? '' : currentId}
+                            onChange={(event) => onSelect(event.target.value)}
                             disabled={busy}
                         >
-                            Unpublish
-                        </button>
-                    )}
-                    {currentPage?.public_url ? (
-                        <a
-                            className="pf-toolbar__button"
-                            href={currentPage.public_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
-                        >
-                            Preview
-                        </a>
-                    ) : (
-                        <button className="pf-toolbar__button" type="button" disabled title="Publish the page to preview it">
-                            Preview
-                        </button>
-                    )}
-                </div>
+                            {currentId === null && <option value="">New page</option>}
+                            {pages.map((page) => (
+                                <option key={page.id} value={page.id}>
+                                    {page.title} ({statusLabel(page)})
+                                </option>
+                            ))}
+                        </select>
 
-                <div className="pf-toolbar__group">
-                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('revisions')} disabled={busy}>
-                        Revisions
-                    </button>
-                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('media')} disabled={busy}>
-                        Media
-                    </button>
-                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('design')} disabled={busy}>
-                        Design
-                    </button>
-                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('templates')} disabled={busy}>
-                        Templates
-                    </button>
-                    <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('seo')} disabled={busy}>
-                        SEO
-                    </button>
-                </div>
+                        <input
+                            className="pf-toolbar__title"
+                            type="text"
+                            aria-label="Title"
+                            placeholder="Page title"
+                            value={title}
+                            onChange={(event) => {
+                                setTitle(event.target.value);
+                                setDirty(true);
+                            }}
+                            disabled={busy}
+                        />
+
+                        <div className="pf-toolbar__group">
+                            <button className="pf-toolbar__button" type="button" onClick={startNew} disabled={busy}>
+                                New page
+                            </button>
+                            <button
+                                className="pf-toolbar__button"
+                                type="button"
+                                onClick={() => void save(latestData)}
+                                disabled={busy}
+                            >
+                                Save draft
+                            </button>
+                            <button
+                                className="pf-toolbar__button pf-toolbar__button--primary"
+                                type="button"
+                                onClick={() => setPublishOpen(true)}
+                                disabled={busy}
+                            >
+                                Publish
+                            </button>
+                            {isPublished && (
+                                <button
+                                    className="pf-toolbar__button pf-toolbar__button--danger"
+                                    type="button"
+                                    onClick={() => void unpublish()}
+                                    disabled={busy}
+                                >
+                                    Unpublish
+                                </button>
+                            )}
+                            {currentPage?.public_url ? (
+                                <a
+                                    className="pf-toolbar__button"
+                                    href={currentPage.public_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
+                                >
+                                    Preview
+                                </a>
+                            ) : (
+                                <button className="pf-toolbar__button" type="button" disabled title="Publish the page to preview it">
+                                    Preview
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="pf-toolbar__group">
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('revisions')} disabled={busy}>
+                                Revisions
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('media')} disabled={busy}>
+                                Media
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('design')} disabled={busy}>
+                                Design
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('templates')} disabled={busy}>
+                                Templates
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('seo')} disabled={busy}>
+                                SEO
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('theme')} disabled={busy}>
+                                Theme
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('popups')} disabled={busy}>
+                                Popups
+                            </button>
+                        </div>
+                    </>
+                )}
+
+                {mode !== 'page' && (
+                    <>
+                        <span className="pf-status">
+                            {mode === 'theme' ? `Theme: ${themeItem?.type ?? ''}` : 'Popup'}
+                        </span>
+                        <input
+                            className="pf-toolbar__title"
+                            type="text"
+                            aria-label="Name"
+                            placeholder={mode === 'theme' ? 'Template name' : 'Popup name'}
+                            value={title}
+                            onChange={(event) => {
+                                setTitle(event.target.value);
+                                setDirty(true);
+                            }}
+                            disabled={busy}
+                        />
+                        <div className="pf-toolbar__group">
+                            <button
+                                className="pf-toolbar__button pf-toolbar__button--primary"
+                                type="button"
+                                onClick={() => void save(latestData)}
+                                disabled={busy}
+                            >
+                                Save
+                            </button>
+                            <button
+                                className="pf-toolbar__button"
+                                type="button"
+                                onClick={() => {
+                                    window.location.href = window.location.pathname;
+                                }}
+                            >
+                                Back to pages
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('media')} disabled={busy}>
+                                Media
+                            </button>
+                            <button className="pf-toolbar__button" type="button" onClick={() => setActiveModal('design')} disabled={busy}>
+                                Design
+                            </button>
+                        </div>
+                    </>
+                )}
 
                 {saving && <span className="pf-status">Saving...</span>}
                 {!saving && notice && <span className="pf-status" role="status">{notice}</span>}
@@ -590,6 +787,10 @@ export function Editor({ apiBase, pageId, csrfToken }: EditorProps) {
                     }}
                 />
             )}
+
+            {activeModal === 'theme' && <ThemeBuilderPanel api={api} onClose={() => setActiveModal(null)} />}
+
+            {activeModal === 'popups' && <PopupsPanel api={api} onClose={() => setActiveModal(null)} />}
 
             {pickerOpen && (
                 <MediaPanel

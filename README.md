@@ -79,9 +79,30 @@ All blocks support shared Style (spacing, size, typography, color, background, b
 - STARTER templates live in `resources/templates/*.json` and are served by `GET /admin/pagebuilder/api/starter-templates`.
 - Design modal edits global primary/text colors and base font family.
 
+## Theme builder
+
+- Toolbar **Theme** opens the Theme builder panel: create/edit templates of type `header`, `footer`, `single`, `archive`, `not_found`.
+- Each template has display conditions (`match`: all/any; rules: every page, exact slug, or slug prefix), priority (higher wins), and an active flag. Templates apply immediately.
+- **Edit layout** opens the same Puck editor in theme mode (`/admin/pagebuilder?theme=ID`).
+- `single` templates can include the **Page Content** block to place the page's own content. `archive` templates and pages can use the **Loop** block to list items from a dynamic data source (built-in `pages`).
+- Public archive is `GET /pages`; missing slugs use a matching `not_found` template with HTTP 404 when one exists.
+- Register host data sources with `PageBuilder::dynamicData('news', 'Latest news', fn (array $context) => [...])`; each item returns `title`, `url`, `excerpt`, `image`.
+- Adding, updating, or deleting theme templates clears published page caches.
+
+## Popups
+
+- Toolbar **Popups** opens the Popups panel: create/edit name, trigger, conditions, priority, active flag, and **Edit layout** (`/admin/pagebuilder?popup=ID`).
+- Triggers: `page_load`, `delay` (ms in trigger value), `scroll` (percentage), `exit_intent`, `click` (CSS selector in trigger value).
+- Matching active popups are rendered on public pages with overlay, close button (button/overlay/Escape), ARIA dialog markup, and `pagebuilder-popups.js` loaded only on pages that include popups.
+- Popup save/delete clears published page caches.
+
 ## Custom widgets
 
 See [doc/custom-widgets.md](doc/custom-widgets.md) for the PHP + Blade widget API, server preview, and events.
+
+## Roadmap / remaining work
+
+See [doc/remaining-work.md](doc/remaining-work.md) for the current checklist and deferred items.
 
 ## Development
 

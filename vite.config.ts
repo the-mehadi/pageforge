@@ -11,11 +11,21 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 'pagebuilder-editor': 'resources/js/editor/index.tsx',
+                'pagebuilder-popups': 'resources/js/popups.js',
                 'pagebuilder-public': 'resources/css/public.css',
             },
             output: {
-                entryFileNames: (chunk) =>
-                    chunk.name === 'pagebuilder-editor' ? 'pagebuilder-editor.js' : 'pagebuilder-[name].js',
+                entryFileNames: (chunk) => {
+                    if (chunk.name === 'pagebuilder-editor') {
+                        return 'pagebuilder-editor.js';
+                    }
+
+                    if (chunk.name === 'pagebuilder-popups') {
+                        return 'pagebuilder-popups.js';
+                    }
+
+                    return 'pagebuilder-[name].js';
+                },
                 chunkFileNames: 'pagebuilder-[name].js',
                 assetFileNames: (assetInfo) => {
                     const name = assetInfo.names?.[0] ?? '';

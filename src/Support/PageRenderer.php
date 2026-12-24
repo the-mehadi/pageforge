@@ -3,6 +3,7 @@
 namespace Pageforge\PageBuilder\Support;
 
 use Pageforge\PageBuilder\Models\Page;
+use Pageforge\PageBuilder\Models\Popup;
 use Pageforge\PageBuilder\Models\Setting;
 use Pageforge\PageBuilder\Widgets\WidgetRegistry;
 
@@ -10,23 +11,59 @@ class PageRenderer
 {
     private ?string $pageSlug = null;
 
+    private array $context = [];
+
     public function __construct(
         private readonly WidgetRegistry $widgets,
+        private readonly DynamicDataRegistry $dynamic,
     ) {}
 
     public function render(Page $page): array
     {
+        $previous = $this->context;
         $this->pageSlug = $page->slug;
-        $data = $page->publishedData();
-        $design = Setting::getValue('design', []);
-        $css = BlockStyle::designCss($design);
-        $html = $this->renderBlocks(is_array($data['content'] ?? null) ? $data['content'] : [], $css);
-        $this->pageSlug = null;
+        $this->context = array_merge($previous, ['page' => $page, 'slug' => $page->slug]);
 
-        return [
-            'html' => $html,
-            'css' => $css,
-        ];
+        $data = $page->publishedData();
+        $css = BlockStyle::designCss(Setting::getValue('design', []));
+        $html = $this->renderBlocks(is_array($data['content'] ?? null) ? $data['content'] : [], $css);
+
+        $this->pageSlug = null;
+        $this->context = $previous;
+
+        return ['html' => $html, 'css' => $css];
+    }
+
+    public function renderTemplate(array $data, array $context = []): array
+    {
+        $previous = $this->context;
+        $this->context = $context;
+        $this->pageSlug = isset($context['slug']) ? (string) $context['slug'] : null;
+
+        $css = BlockStyle::designCss(Setting::getValue('design', []));
+        $html = $this->renderBlocks(is_array($data['content'] ?? null) ? $data['content'] : [], $css);
+
+        $this->pageSlug = null;
+        $this->context = $previous;
+
+        return ['html' => $html, 'css' => $css];
+    }
+
+    public function renderPopup(Popup $popup, array $context = []): array
+    {
+        $payload = $this->renderTemplate(
+            is_array($popup->data) ? $popup->data : [],
+            array_merge($context, ['popup' => $popup]),
+        );
+
+        $html = '<div class="pb-popup" data-pb-popup="'.e((string) $popup->id).'" data-trigger="'.e($popup->trigger_type).'" data-trigger-value="'.e((string) ($popup->trigger_value ?? '')).'" hidden role="dialog" aria-modal="true" aria-label="'.e($popup->name).'">'
+            .'<div class="pb-popup__overlay" data-pb-popup-close></div>'
+            .'<div class="pb-popup__dialog">'
+            .'<button type="button" class="pb-popup__close" data-pb-popup-close aria-label="Close popup">&times;</button>'
+            .'<div class="pb-popup__content">'.$payload['html'].'</div>'
+            .'</div></div>';
+
+        return ['html' => $html, 'css' => $payload['css']];
     }
 
     public function renderBlocks(array $blocks, string &$css, string $path = ''): string
@@ -62,7 +99,22 @@ class PageRenderer
         $slug = $this->viewSlug($type);
         $inner = null;
 
-        if ($this->widgets->has($type)) {
+        if ($type === 'PageContent') {
+            $inner = view('pagebuilder::blocks.page-content', [
+                'props' => $props,
+                'context' => $this->context,
+            ])->render();
+        } elseif ($type === 'Loop') {
+            $source = (string) ($props['source'] ?? 'pages');
+            $items = is_array($this->context['loop_items'] ?? null)
+                ? $this->context['loop_items']
+                : $this->dynamic->resolve($source, $this->context);
+
+            $inner = view('pagebuilder::blocks.loop', [
+                'props' => $props,
+                'items' => $items,
+            ])->render();
+        } elseif ($this->widgets->has($type)) {
             $widget = $this->widgets->get($type);
             $rendered = $widget->render($props);
             $inner = is_string($rendered) ? $rendered : $rendered->render();
@@ -73,6 +125,7 @@ class PageRenderer
                 'props' => $props,
                 'children' => $childHtml,
                 'pageSlug' => $this->pageSlug,
+                'context' => $this->context,
             ])->render();
         } else {
             $candidate = 'pagebuilder::blocks.'.$slug;
@@ -93,6 +146,7 @@ class PageRenderer
                 'props' => $props,
                 'slots' => $slots,
                 'pageSlug' => $this->pageSlug,
+                'context' => $this->context,
             ])->render();
         }
 

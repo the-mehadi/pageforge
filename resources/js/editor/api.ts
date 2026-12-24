@@ -19,6 +19,54 @@ export type SavePayload = {
     expected_updated_at?: string | null;
 };
 
+export type ConditionRule = { type: string; value: string };
+export type Conditions = { match: string; rules: ConditionRule[] };
+
+export type ThemeTemplateRecord = {
+    id: number;
+    name: string;
+    type: string;
+    data: Partial<Data> | Record<string, unknown>;
+    conditions: Conditions;
+    priority: number;
+    is_active: boolean;
+    schema_version: number;
+    updated_at: string | null;
+};
+
+export type PopupRecord = {
+    id: number;
+    name: string;
+    slug: string;
+    data: Partial<Data> | Record<string, unknown>;
+    conditions: Conditions;
+    trigger_type: string;
+    trigger_value: string | null;
+    priority: number;
+    is_active: boolean;
+    schema_version: number;
+    updated_at: string | null;
+};
+
+export type ThemePayload = {
+    name: string;
+    type: string;
+    data?: Data | Partial<Data> | Record<string, unknown>;
+    conditions?: Conditions;
+    priority?: number;
+    is_active?: boolean;
+};
+
+export type PopupPayload = {
+    name: string;
+    data?: Data | Partial<Data> | Record<string, unknown>;
+    conditions?: Conditions;
+    trigger_type?: string;
+    trigger_value?: string | null;
+    priority?: number;
+    is_active?: boolean;
+};
+
 export type StarterTemplate = {
     id: string;
     name: string;
@@ -175,6 +223,35 @@ export function createApi(apiBase: string, csrfToken: string) {
         deleteTemplate: (id: number): Promise<void> => request<void>(`/templates/${id}`, { method: 'DELETE' }),
         starterTemplatesList: (): Promise<StarterTemplate[]> =>
             request<{ data: StarterTemplate[] }>('/starter-templates').then((body) => body.data),
+        themeTemplatesList: (): Promise<ThemeTemplateRecord[]> =>
+            request<{ data: ThemeTemplateRecord[] }>('/theme-templates').then((body) => body.data),
+        themeTemplateShow: (id: number): Promise<ThemeTemplateRecord> =>
+            request<{ data: ThemeTemplateRecord }>(`/theme-templates/${id}`).then((body) => body.data),
+        createThemeTemplate: (payload: ThemePayload): Promise<ThemeTemplateRecord> =>
+            request<{ data: ThemeTemplateRecord }>('/theme-templates', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }).then((body) => body.data),
+        updateThemeTemplate: (id: number, payload: ThemePayload): Promise<ThemeTemplateRecord> =>
+            request<{ data: ThemeTemplateRecord }>(`/theme-templates/${id}`, {
+                method: 'PUT',
+                body: JSON.stringify(payload),
+            }).then((body) => body.data),
+        deleteThemeTemplate: (id: number): Promise<void> =>
+            request<void>(`/theme-templates/${id}`, { method: 'DELETE' }),
+        popupsList: (): Promise<PopupRecord[]> =>
+            request<{ data: PopupRecord[] }>('/popups').then((body) => body.data),
+        popupShow: (id: number): Promise<PopupRecord> =>
+            request<{ data: PopupRecord }>(`/popups/${id}`).then((body) => body.data),
+        createPopup: (payload: PopupPayload): Promise<PopupRecord> =>
+            request<{ data: PopupRecord }>('/popups', { method: 'POST', body: JSON.stringify(payload) }).then(
+                (body) => body.data,
+            ),
+        updatePopup: (id: number, payload: PopupPayload): Promise<PopupRecord> =>
+            request<{ data: PopupRecord }>(`/popups/${id}`, { method: 'PUT', body: JSON.stringify(payload) }).then(
+                (body) => body.data,
+            ),
+        deletePopup: (id: number): Promise<void> => request<void>(`/popups/${id}`, { method: 'DELETE' }),
         widgetsList: (): Promise<WidgetDefinition[]> =>
             request<{ data: WidgetDefinition[] }>('/widgets').then((body) => body.data),
         widgetPreview: (type: string, props: Record<string, unknown>): Promise<string> =>
