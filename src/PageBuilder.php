@@ -5,6 +5,8 @@ namespace Pageforge\PageBuilder;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use Pageforge\PageBuilder\Widgets\Widget;
+use Pageforge\PageBuilder\Widgets\WidgetRegistry;
 
 class PageBuilder
 {
@@ -21,5 +23,12 @@ class PageBuilder
         }
 
         return $user !== null && Gate::forUser($user)->allows($permission);
+    }
+
+    public function widget(Widget|string $widget): static
+    {
+        app(WidgetRegistry::class)->register($widget);
+
+        return $this;
     }
 }

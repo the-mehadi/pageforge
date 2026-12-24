@@ -44,4 +44,6 @@ return [
     ],
 
     'schema_version' => 1,
+
+    'widgets' => [],
 ];

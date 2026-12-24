@@ -45,6 +45,16 @@ The editor is closed by default. Point `permissions.edit` at a Gate ability (or 
 Gate::define('pagebuilder.edit', fn ($user) => $user->is_admin);
 ```
 
+## Widgets
+
+Built-in blocks: `Container`, `Heading`, `Text`, `Image`, `Button`, `Video`, `Divider`, `Icon`, `IconBox`, `Gallery`, `Spacer`.
+
+All blocks support shared Style (spacing, size, typography, color, background, border, tablet/mobile overrides) and Advanced (element ID, CSS class, z-index, hide per device) settings. Published content is rendered separately from drafts at `/pages/{slug}` and cached until the next publish.
+
+## Custom widgets
+
+See [doc/custom-widgets.md](doc/custom-widgets.md) for the PHP + Blade widget API.
+
 ## Development
 
 ```bash

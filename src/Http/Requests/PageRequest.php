@@ -30,6 +30,7 @@ class PageRequest extends FormRequest
             'data.content.*.type' => ['required', 'string', 'max:100'],
             'data.content.*.props' => ['nullable', 'array'],
             'meta' => ['nullable', 'array'],
+            'expected_updated_at' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

@@ -89,6 +89,34 @@ it('stores puck data and metadata', function () {
         ->assertJsonPath('data.meta.description', 'Landing page');
 });
 
+it('stores nested container items', function () {
+    $this->postJson('/admin/pagebuilder/api/pages', [
+        'title' => 'Nested',
+        'data' => [
+            'root' => ['props' => []],
+            'content' => [
+                [
+                    'type' => 'Container',
+                    'props' => [
+                        'id' => 'container-1',
+                        'items' => [
+                            ['type' => 'Heading', 'props' => ['id' => 'heading-1', 'text' => 'Inside']],
+                            ['type' => 'Button', 'props' => ['id' => 'button-1', 'text' => 'Go']],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ])
+        ->assertCreated()
+        ->assertJsonPath('data.puck.content.0.type', 'Container')
+        ->assertJsonPath('data.puck.content.0.props.items.1.type', 'Button');
+
+    $page = Page::where('slug', 'nested')->firstOrFail();
+
+    expect($page->data['content'][0]['props']['items'])->toHaveCount(2);
+});
+
 it('validates the request payload', function () {
     $this->postJson('/admin/pagebuilder/api/pages', [])
         ->assertUnprocessable()

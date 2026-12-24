@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>PageForge</title>
+    <link rel="stylesheet" href="{{ asset('vendor/pagebuilder/pagebuilder-editor.css') }}">
 </head>
 <body>
-    <div id="pagebuilder-editor">
-        PageForge editor assets are not built yet.
-    </div>
+    <div
+        id="pagebuilder-editor"
+        data-api-base="{{ url(config('pagebuilder.editor.prefix').'/api') }}"
+        data-page-id="{{ request()->integer('page') ?: '' }}"
+        data-csrf-token="{{ csrf_token() }}"
+    >Loading editor...</div>
+    <script type="module" src="{{ asset('vendor/pagebuilder/pagebuilder-editor.js') }}"></script>
 </body>
 </html>

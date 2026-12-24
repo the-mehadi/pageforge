@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Pageforge\PageBuilder\Console\InstallCommand;
 use Pageforge\PageBuilder\Console\PublishAssetsCommand;
 use Pageforge\PageBuilder\Http\Middleware\AuthorizePageBuilder;
+use Pageforge\PageBuilder\Widgets\WidgetRegistry;
 
 class PageBuilderServiceProvider extends ServiceProvider
 {
@@ -14,6 +15,7 @@ class PageBuilderServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/pagebuilder.php', 'pagebuilder');
 
         $this->app->singleton(PageBuilder::class);
+        $this->app->singleton(WidgetRegistry::class);
     }
 
     public function boot(): void
@@ -23,6 +25,12 @@ class PageBuilderServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'pagebuilder');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
+
+        $registry = $this->app->make(WidgetRegistry::class);
+
+        foreach ((array) config('pagebuilder.widgets', []) as $widget) {
+            $registry->register($widget);
+        }
 
         if ($this->app->runningInConsole()) {
             $this->publishes([

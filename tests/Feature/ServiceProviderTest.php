@@ -22,11 +22,13 @@ it('runs the package migrations', function () {
         ->and(Schema::hasTable('pb_media'))->toBeTrue();
 });
 
-it('serves the editor placeholder route', function () {
+it('serves the editor shell route', function () {
     $this->withoutMiddleware()
         ->get('/admin/pagebuilder')
         ->assertOk()
-        ->assertSee('PageForge editor assets are not built yet.');
+        ->assertSee('id="pagebuilder-editor"', false)
+        ->assertSee('vendor/pagebuilder/pagebuilder-editor.js', false)
+        ->assertSee('vendor/pagebuilder/pagebuilder-editor.css', false);
 });
 
 it('registers the artisan commands', function () {
