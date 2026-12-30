@@ -10,6 +10,17 @@
 - End-to-end workflow test and legacy v1 rendering test.
 - `doc/remaining-work.md` roadmap and README sections for theme builder, popups, and dynamic data.
 
+### Security
+
+- Media uploads now reject SVG by default: `image/svg+xml` is removed from the default `allowed_types`, and a new `media.allow_svg` flag (default `false`) also blocks SVG when an older published config still allows the MIME type.
+- Added security tests confirming editor, editor API, and widget preview endpoints require edit permission, and that draft/scheduled pages are not reachable via their public URLs.
+
+### Fixed
+
+- Added tests and docs confirming `public.prefix` is configurable end to end (routes, public URLs, form actions, archive) to avoid host route collisions, and that scheduled publishing needs no scheduler.
+- Public layout wraps page content and theme header/footer in `.pb-page` for editor preview parity, with semantic `<header>` / `<footer>` landmarks.
+- Editor accessibility: main landmark and labels on the Puck preview iframe and zoom select, preview block type labels, non-interactive preview links/tabs, drawer category contrast, and landmark handling for Puck's header/loader.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

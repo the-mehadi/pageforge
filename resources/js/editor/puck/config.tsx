@@ -370,7 +370,7 @@ const Image: ComponentConfig<ImageProps> = {
         return (
             <Block type="Image" id={id} advanced={advanced}>
                 <div className={`pb-image ${alignClass(alignment)}`}>
-                    {hasLink ? <a href={href}>{image}</a> : image}
+                    {hasLink ? <span>{image}</span> : image}
                 </div>
             </Block>
         );
@@ -417,8 +417,7 @@ const Button: ComponentConfig<ButtonProps> = {
         size: 'medium',
         ...baseDefaults(),
     },
-    render: ({ id, text, link, newTab, variant, size, advanced }) => {
-        const href = safeLink(link);
+    render: ({ id, text, newTab, variant, size, advanced }) => {
         const classes = [
             'pb-button',
             `pb-button--${['solid', 'outline'].includes(variant) ? variant : 'solid'}`,
@@ -428,13 +427,12 @@ const Button: ComponentConfig<ButtonProps> = {
 
         return (
             <Block type="Button" id={id} advanced={advanced}>
-                <a
+                <span
                     className={classes}
-                    href={href}
-                    {...(opensNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    {...(opensNewTab ? { 'data-target': '_blank' } : {})}
                 >
                     {text}
-                </a>
+                </span>
             </Block>
         );
     },
@@ -929,6 +927,7 @@ const Tabs: ComponentConfig<TabsProps> = {
                                 name={`${id ?? 'tabs'}-tabs`}
                                 id={`${id ?? 'tabs'}-tab-${index}`}
                                 defaultChecked={index === 0}
+                                disabled
                             />
                             <label className="pb-tabs__label" htmlFor={`${id ?? 'tabs'}-tab-${index}`}>
                                 {item.label || `Tab ${index + 1}`}
@@ -1034,12 +1033,11 @@ const PricingTable: ComponentConfig<PricingTableProps> = {
                             })}
                         </ul>
                     )}
-                    <a
+                    <span
                         className={`pb-button pb-button--medium ${isFeatured ? 'pb-button--solid' : 'pb-button--outline'}`}
-                        href={safeLink(buttonLink)}
                     >
                         {buttonText || 'Choose plan'}
-                    </a>
+                    </span>
                 </div>
             </Block>
         );
@@ -1321,7 +1319,11 @@ export function createPuckConfig(
         categories,
         components,
         root: {
-            render: ({ children }: { children: ReactNode }) => <div className="pb-page">{children}</div>,
+            render: ({ children }: { children: ReactNode }) => (
+                <main className="pb-page" aria-label="Page preview">
+                    {children}
+                </main>
+            ),
         },
     } as unknown as Config;
 }

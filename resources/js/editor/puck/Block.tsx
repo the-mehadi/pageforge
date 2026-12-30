@@ -15,6 +15,7 @@ export function Block({ type, id, advanced, children }: BlockProps) {
 
     return (
         <div id={elementId} className={classes} data-pb-type={type}>
+            <span className="pb-sr-only">{type}</span>
             {children}
         </div>
     );

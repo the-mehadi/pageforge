@@ -460,6 +460,51 @@ export function Editor({ apiBase, pageId, mode = 'page', itemId, csrfToken }: Ed
         return () => window.clearTimeout(timer);
     }, [dirty, saving, currentId, autoSavePaused, latestData, title, actionBusy, meta, mode, themeItem, popupItem]);
 
+    useEffect(() => {
+        const root = document.getElementById('pagebuilder-editor');
+
+        if (!root) {
+            return;
+        }
+
+        const labelPuckControls = () => {
+            const frame = root.querySelector<HTMLIFrameElement>('iframe#preview-frame');
+
+            if (frame && !frame.getAttribute('title')) {
+                frame.setAttribute('title', 'Page preview');
+            }
+
+            root.querySelectorAll<HTMLElement>('header').forEach((header) => {
+                if (!header.hasAttribute('role')) {
+                    header.setAttribute('role', 'presentation');
+                }
+            });
+
+            root.querySelectorAll<HTMLElement>('span[aria-label="loading"]').forEach((loader) => {
+                if (!loader.hasAttribute('role')) {
+                    loader.setAttribute('role', 'status');
+                }
+            });
+
+            root.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
+                if (select.getAttribute('aria-label') || select.getAttribute('aria-labelledby')) {
+                    return;
+                }
+
+                if (select.closest('[class*="ViewportControls"]')) {
+                    select.setAttribute('aria-label', 'Viewport zoom');
+                }
+            });
+        };
+
+        labelPuckControls();
+
+        const observer = new MutationObserver(labelPuckControls);
+        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'role', 'title'] });
+
+        return () => observer.disconnect();
+    }, []);
+
     const previewWidget = useCallback(
         (type: string, props: Record<string, unknown>) => api.widgetPreview(type, props),
         [api],

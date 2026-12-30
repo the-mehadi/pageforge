@@ -70,6 +70,50 @@ it('rejects disallowed file types', function () {
     expect(Media::query()->count())->toBe(0);
 });
 
+it('rejects svg uploads with the default media config', function () {
+    $path = tempnam(sys_get_temp_dir(), 'pb');
+    file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    $file = new UploadedFile($path, 'icon.svg', 'image/svg+xml', null, true);
+
+    $this->post('/admin/pagebuilder/api/media', [
+        'file' => $file,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+
+    expect(Media::query()->count())->toBe(0);
+});
+
+it('rejects svg uploads by default even when the config allows svg mime', function () {
+    config()->set('pagebuilder.media.allowed_types', [...config('pagebuilder.media.allowed_types'), 'image/svg+xml']);
+
+    $path = tempnam(sys_get_temp_dir(), 'pb');
+    file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    $file = new UploadedFile($path, 'icon.svg', 'image/svg+xml', null, true);
+
+    $this->post('/admin/pagebuilder/api/media', [
+        'file' => $file,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+
+    expect(Media::query()->count())->toBe(0);
+});
+
+it('rejects spoofed file types based on real content mime', function () {
+    $path = tempnam(sys_get_temp_dir(), 'pb');
+    file_put_contents($path, '<?php echo "not an image";');
+    $file = new UploadedFile($path, 'photo.jpg', 'image/jpeg', null, true);
+
+    $this->post('/admin/pagebuilder/api/media', [
+        'file' => $file,
+    ], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('file');
+
+    expect(Media::query()->count())->toBe(0);
+});
+
 it('rejects oversized files', function () {
     config()->set('pagebuilder.media.max_size', 1);
     $file = UploadedFile::fake()->image('large.png', 100, 100)->size(2048);

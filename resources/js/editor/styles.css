@@ -298,3 +298,8 @@ body {
     background: #f5f5f5;
     font-size: 13px;
 }
+
+button[aria-controls^="puck-drawer-category"],
+button[aria-controls^="puck-drawer-category"] > div {
+    color: #4a4a4a !important;
+}

@@ -19,17 +19,23 @@
     <style>{!! $styles ?? '' !!}</style>
 </head>
 <body>
-    {!! $header ?? '' !!}
+    @if (! empty($header))
+        <header class="pb-page">{!! $header !!}</header>
+    @endif
     <main class="pb-public-page">
-        @if (session('pagebuilder_form_success'))
-            <div class="pb-form-message pb-form-message--success" role="status">{{ session('pagebuilder_form_success') }}</div>
-        @endif
-        @if (session('pagebuilder_form_error'))
-            <div class="pb-form-message pb-form-message--error" role="alert">{{ session('pagebuilder_form_error') }}</div>
-        @endif
-        {!! $content ?? '' !!}
+        <div class="pb-page">
+            @if (session('pagebuilder_form_success'))
+                <div class="pb-form-message pb-form-message--success" role="status">{{ session('pagebuilder_form_success') }}</div>
+            @endif
+            @if (session('pagebuilder_form_error'))
+                <div class="pb-form-message pb-form-message--error" role="alert">{{ session('pagebuilder_form_error') }}</div>
+            @endif
+            {!! $content ?? '' !!}
+        </div>
     </main>
-    {!! $footer ?? '' !!}
+    @if (! empty($footer))
+        <footer class="pb-page">{!! $footer !!}</footer>
+    @endif
     {!! $popups ?? '' !!}
     @if (! empty($popups))
         <script defer src="{{ asset('vendor/pagebuilder/pagebuilder-popups.js') }}"></script>

@@ -70,7 +70,11 @@ Most of the full guideline is now implemented. Remaining items are marked below.
 - [x] Form CSRF, honeypot, rate limiting
 - [x] Focus-visible styles, `.pb-sr-only`, labeled form fields, accessible details/radio tabs
 - [x] SEO: title, meta description, social image + OG/Twitter tags done
-- [ ] Manual accessibility audit (screen reader / contrast pass) on real content — recommended before release
+- [x] Editor and public accessibility pass (axe-core: 0 violations on editor, public page, theme header, and popup; contrast checked)
+- [x] Public layout parity: content/header/footer wrapped in `.pb-page` with semantic header/footer landmarks
+- [x] Editor a11y fixes: main landmark + labels, preview iframe/zoom accessible names, preview block type labels, non-interactive preview links, drawer contrast
+- [ ] Puck-internal axe "incomplete" items (dnd-kit `aria-describedby` target, zoom-select contrast overlap) — track upstream
+- [ ] Manual screen-reader spot-check on real content — recommended before tagging
 - [ ] Custom HTML/CSS widget role restriction (only relevant if a raw HTML widget is added later)
 
 ### 10. Release — Mostly done
@@ -80,7 +84,8 @@ Most of the full guideline is now implemented. Remaining items are marked below.
 - [x] Install guide, custom widget guide, changelog, README
 - [x] License review noted (MIT package; verify dependency licenses at release time)
 - [ ] Publish to Packagist (`pageforge/laravel-page-builder`) — needs your Packagist account
-- [ ] Real-browser QA sign-off before tagging (headless verification done; manual pass recommended)
+- [x] Real-browser QA (Chromium via agent-browser): editor create/add-block/save/publish/preview flow, all panels, theme builder, popup builder, public rendering, screenshots reviewed
+- [x] Fresh Laravel app install verification (Laravel 13 + path repo: install, migrate, storage:link, published assets)
 
 ### Not in v1 scope (deferred)
 - [ ] E-commerce blocks: Product List/Card, Price, Add to Cart, Product Details, cart hooks — intended for v2+

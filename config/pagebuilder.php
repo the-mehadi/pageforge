@@ -20,12 +20,12 @@ return [
         'disk' => 'public',
         'directory' => 'pagebuilder',
         'max_size' => 5120,
+        'allow_svg' => false,
         'allowed_types' => [
             'image/jpeg',
             'image/png',
             'image/gif',
             'image/webp',
-            'image/svg+xml',
             'video/mp4',
             'video/webm',
             'application/pdf',

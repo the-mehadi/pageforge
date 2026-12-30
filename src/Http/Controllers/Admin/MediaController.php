@@ -7,6 +7,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Pageforge\PageBuilder\Http\Resources\MediaResource;
 use Pageforge\PageBuilder\Models\Media;
 
@@ -46,10 +47,17 @@ class MediaController extends Controller
         ]);
 
         $file = $request->file('file');
+        $mime = (string) ($file->getMimeType() ?: 'application/octet-stream');
+
+        if ($mime === 'image/svg+xml' && ! (bool) config('pagebuilder.media.allow_svg', false)) {
+            throw ValidationException::withMessages([
+                'file' => 'SVG uploads are not allowed.',
+            ]);
+        }
+
         $disk = (string) config('pagebuilder.media.disk', 'public');
         $directory = (string) config('pagebuilder.media.directory', 'pagebuilder');
         $path = $file->store($directory, $disk);
-        $mime = (string) ($file->getMimeType() ?: 'application/octet-stream');
 
         $width = null;
         $height = null;

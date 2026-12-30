@@ -49,12 +49,19 @@ it('publishes and unpublishes a page', function () {
 });
 
 it('schedules a page for a future time', function () {
-    $page = Page::create(['title' => 'Soon', 'slug' => 'soon', 'data' => ['content' => []]]);
+    $page = Page::create([
+        'title' => 'Soon',
+        'slug' => 'soon',
+        'data' => ['root' => ['props' => []], 'content' => [
+            ['type' => 'Heading', 'props' => ['id' => 'soon-heading', 'text' => 'Scheduled content']],
+        ]],
+    ]);
     $future = now()->addDay()->startOfSecond();
 
     $this->postJson("/admin/pagebuilder/api/pages/{$page->id}/publish", [
         'scheduled_at' => $future->toIso8601String(),
-    ])->assertOk();
+    ])->assertOk()
+        ->assertJsonPath('data.public_url', null);
 
     $page->refresh();
 
@@ -62,6 +69,12 @@ it('schedules a page for a future time', function () {
         ->and($page->isPublished())->toBeFalse();
 
     $this->get('/pages/soon')->assertNotFound();
+
+    $this->travelTo($future->addSecond());
+
+    $this->get('/pages/soon')
+        ->assertOk()
+        ->assertSee('Scheduled content', false);
 });
 
 it('blocks publishing without publish permission', function () {

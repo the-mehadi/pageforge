@@ -26,6 +26,21 @@ php artisan vendor:publish --tag=pagebuilder-config
 
 See `config/pagebuilder.php` for editor URL prefix, middleware, public route settings, media disk, cache options, permissions, and custom widgets.
 
+### Route prefix and collisions
+
+`public.prefix` defaults to `pages`. If your host app already uses `/pages` (or any overlapping route), change the prefix or turn the public routes off:
+
+```php
+// config/pagebuilder.php
+'public' => [
+    'enabled' => true,
+    'prefix' => 'site',
+    // ...
+],
+```
+
+All generated URLs follow the configured prefix: editor Preview links (`public_url`), the archive (`/site`), page URLs (`/site/{slug}`), form actions, and Loop block items. Set `'enabled' => false` to register no public routes. Keep the prefix non-empty — an empty prefix would register `/{slug}` at your site root. The editor prefix (`editor.prefix`) is configurable the same way.
+
 ## Authorization
 
 The editor is closed by default. Point `permissions.edit` / `permissions.publish` at Gate abilities (or use closures):
@@ -43,6 +58,10 @@ The editor is closed by default. Point `permissions.edit` / `permissions.publish
 Gate::define('pagebuilder.edit', fn ($user) => $user->is_admin);
 Gate::define('pagebuilder.publish', fn ($user) => $user->is_admin);
 ```
+
+## Media uploads
+
+Uploads are validated against the real file content MIME (Laravel's `mimetypes` rule), not the client-provided extension, so renamed or spoofed files are rejected. SVG uploads are blocked by default (`media.allow_svg => false`) and are not part of the default `allowed_types`. To allow SVG you must enable `allow_svg` **and** add `image/svg+xml` to `allowed_types`, which also means accepting the risk of serving SVG with embedded scripts from your domain.
 
 ## Editor workflow
 
@@ -66,6 +85,10 @@ All blocks support shared Style (spacing, size, typography, color, background, b
 - Layout is `pagebuilder::layout`; styles use CSS variables from the Design settings (`--pb-color-primary`, `--pb-color-text`, `--pb-font-base`).
 - SEO meta (title, description, social image) comes from the published page meta and emits meta description, Open Graph, and Twitter card tags.
 - Design variables and page CSS are generated from the same style rules used in the editor.
+
+### Scheduled publishing
+
+No scheduler or cron job is required. Publishing with a future `scheduled_at` stores the published snapshot immediately, and the public route starts serving it once `published_at <= now()`, evaluated on every request (draft and scheduled pages return 404 until then). `PagePublished` fires when the schedule is saved, not at the scheduled go-live moment; if you need a hook at that exact time, run your own Laravel scheduled job via `schedule:run`.
 
 ## Forms
 

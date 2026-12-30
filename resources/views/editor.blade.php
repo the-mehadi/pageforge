@@ -16,6 +16,8 @@
     @endphp
     <div
         id="pagebuilder-editor"
+        role="main"
+        aria-label="PageForge editor"
         data-api-base="{{ url(config('pagebuilder.editor.prefix').'/api') }}"
         data-page-id="{{ request()->integer('page') ?: '' }}"
         data-editor-mode="{{ $editorMode }}"
